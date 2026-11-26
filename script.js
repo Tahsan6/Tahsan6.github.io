@@ -272,8 +272,8 @@
 /**
  * ── Lightbox gallery ──────────────────────────────────────────
  * Each category maps to an array of photo URLs.
- * Replace the placeholder arrays below with real photo paths
- * once uploaded, e.g. 'images/business-card-1.jpg'
+ * Add new image paths here after uploading them to the site.
+ * Gallery card counts and lightbox totals are derived from these arrays.
  */
 (function () {
   'use strict';
@@ -283,7 +283,8 @@
       'images/mockups/business-card/visiting%20card%201.webp',
       'images/mockups/business-card/visiting%20card%202.webp',
       'images/mockups/business-card/visiting%20card%203.webp',
-      'images/mockups/business-card/visiting%20card%204.webp'
+      'images/mockups/business-card/visiting%20card%204.webp',
+      'images/mockups/business-card/visiting%20card%205.webp'
     ],
     'calendar': [
       'images/mockups/calendar/desk%20calendar.webp',
@@ -338,8 +339,17 @@
   const lightboxCounter = document.getElementById('lightboxCounter');
   const galleryItems = document.querySelectorAll('.gallery-item');
  
+  // Keep every portfolio count in sync with galleryData automatically.
+  galleryItems.forEach(item => {
+    const count = (galleryData[item.dataset.cat] || []).length;
+    const label = item.querySelector('.gallery-count');
+    if (!label) return;
+    label.textContent = count === 0 ? 'No designs available' :
+      count === 1 ? '1 design · Click to view' : `${count} designs · Click to view all`;
+  });
+
   if (!lightbox) return;
- 
+
   let currentCat = null;
   let currentIndex = 0;
  
