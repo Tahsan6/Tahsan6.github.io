@@ -76,12 +76,14 @@
   /* ── Smooth scroll for all anchor links ───────────────────── */
   $$('a[href^="#"]').forEach(anchor => {
     anchor.addEventListener('click', e => {
-      const target = $(anchor.getAttribute('href'));
+      const href = anchor.getAttribute('href');
+      if (href === '#') { e.preventDefault(); return; }
+      const target = document.getElementById(href.slice(1));
       if (!target) return;
       e.preventDefault();
       const navH = navbar.offsetHeight;
       const top  = target.getBoundingClientRect().top + window.scrollY - navH;
-      window.scrollTo({ top, behavior: 'smooth' });
+      window.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     });
   });
  
@@ -199,49 +201,72 @@
     });
   }
  
-  /* ── Cycling service showcase ───────────────────────────────── */
+  /* ── Client logos: use names until local logo files are available ── */
+  $$('.client-logo').forEach(img => {
+    const item = img.closest('.client-item');
+    const syncLogo = () => item.classList.toggle('has-logo', img.complete && img.naturalWidth > 0);
+    img.addEventListener('load', syncLogo);
+    img.addEventListener('error', syncLogo);
+    syncLogo();
+  });
+
+  /* ── Cycling service showcase ── */
   const services = [
     'Business Cards', 'Banners', 'Brochures', 'Calendars',
     'Diaries', 'Hang Tags', 'Letterhead Pads', 'Packaging',
     'Posters', 'Stickers', 'Magazines', 'Book Covers',
     'Flyers', 'DVD Covers', 'Labels', 'Invitation Cards'
   ];
-  const cycleText = document.getElementById('cycleText');
-  const cycleTextMobile = document.getElementById('cycleTextMobile');
-  const cycleDots = document.getElementById('cycleDots');
- 
-  if (cycleText && cycleDots) {
-    // Build dots
-    services.forEach((_, i) => {
+  const cycleTexts = [$('#cycleText'), $('#cycleTextMobile')].filter(Boolean);
+  const cycleDots = $('#cycleDots');
+  const cycleButtons = $$('.cycle-toggle');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (cycleTexts.length) {
+    let current = 0, timer = null, transitionTimer = null, paused = false;
+    const colors = ['#176d30', '#154285', '#b01f1a', '#a34b0a'];
+    // Four positions, rather than 16 decorative dots; no wrap or layout shift.
+    if (cycleDots) for (let i = 0; i < 4; i++) {
       const dot = document.createElement('span');
       dot.className = 'cdot' + (i === 0 ? ' active' : '');
       cycleDots.appendChild(dot);
-    });
- 
-    let current = 0;
-    const dots = cycleDots.querySelectorAll('.cdot');
- 
-    // Color palette cycling
-    const colors = ['#2DB84B','#1E5CB3','#E63329','#F5821F','#1a8a35','#154285','#b01f1a','#c05e0f'];
- 
-    setInterval(() => {
-      cycleText.style.opacity = '0';
-      if (cycleTextMobile) { cycleTextMobile.style.opacity = '0'; cycleTextMobile.style.transform = 'translateY(12px)'; }
-      cycleText.style.transform = 'translateY(12px)';
-      dots[current].classList.remove('active');
-      current = (current + 1) % services.length;
- 
-      setTimeout(() => {
-        cycleText.textContent = services[current];
-        if (cycleTextMobile) { cycleTextMobile.textContent = services[current]; cycleTextMobile.style.color = colors[current % colors.length]; cycleTextMobile.style.opacity = '1'; cycleTextMobile.style.transform = 'translateY(0)'; }
-        cycleText.style.color = colors[current % colors.length];
-        cycleText.style.opacity = '1';
-        cycleText.style.transform = 'translateY(0)';
-        dots[current].classList.add('active');
-      }, 350);
-    }, 2200);
+    }
+    const dots = cycleDots ? $$('.cdot', cycleDots) : [];
+    function paint() {
+      cycleTexts.forEach(el => {
+        el.textContent = services[current];
+        el.style.color = colors[current % colors.length];
+        el.style.opacity = '1';
+        el.style.transform = 'translateY(0)';
+      });
+      dots.forEach((dot, i) => dot.classList.toggle('active', i === Math.floor(current / 4)));
+    }
+    function stop() {
+      clearInterval(timer); clearTimeout(transitionTimer);
+      timer = null; transitionTimer = null; paint();
+    }
+    function start() {
+      stop();
+      if (paused || reducedMotion.matches || document.hidden) return;
+      timer = setInterval(() => {
+        cycleTexts.forEach(el => { el.style.opacity = '0'; el.style.transform = 'translateY(6px)'; });
+        transitionTimer = setTimeout(() => { current = (current + 1) % services.length; paint(); }, 350);
+      }, 3600);
+    }
+    cycleButtons.forEach(button => button.addEventListener('click', () => {
+      paused = !paused;
+      cycleButtons.forEach(b => {
+        b.setAttribute('aria-pressed', String(paused));
+        b.setAttribute('aria-label', paused ? 'Resume product showcase' : 'Pause product showcase');
+        $('span', b).textContent = paused ? 'Resume' : 'Pause';
+        $('i', b).className = paused ? 'fa-solid fa-play' : 'fa-solid fa-pause';
+      });
+      start();
+    }));
+    document.addEventListener('visibilitychange', start);
+    reducedMotion.addEventListener('change', start);
+    start();
   }
- 
+
 })();
  
 /**
@@ -303,24 +328,8 @@
     ]
   };
  
-  /* ── Preload all gallery images in the background ─────────── */
-  function preloadAllImages () {
-    const allImages = Object.values(galleryData).flat();
-    allImages.forEach((src, i) => {
-      setTimeout(() => {
-        const img = new Image();
-        img.src = src;
-      }, i * 100); // stagger by 100ms so it doesn't spike the network
-    });
-  }
- 
-  // Wait until page is fully loaded before preloading
-  if (document.readyState === 'complete') {
-    preloadAllImages();
-  } else {
-    window.addEventListener('load', preloadAllImages);
-  }
- 
+  // Gallery photos load on demand when the lightbox opens.
+
   const lightbox = document.getElementById('lightbox');
   const lightboxImg = document.getElementById('lightboxImg');
   const lightboxClose = document.getElementById('lightboxClose');
